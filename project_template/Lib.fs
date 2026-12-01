@@ -1,9 +1,14 @@
 module Lib
 
 module Puzzle = begin
-    let part1 (input: string seq) =
+    type Input = string seq
+
+    let parse_input (lines : string seq) : Input =
+        lines // TODO: this
+
+    let part1 (input: Input) =
         "the right answer"
 
-    let part2 (input: string seq) =
+    let part2 (input: Input) =
         "the right answer"
 end

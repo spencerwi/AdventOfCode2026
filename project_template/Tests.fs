@@ -14,7 +14,9 @@ let sample_input = sample_input_raw.Trim().Split "\n"
 type ``Parsing Tests`` ()=
     [<Test>]
     member _.``It should parse input`` ()=
-        1 |> should equal 1 // TODO
+        sample_input
+        |> parse_input 
+        |> should equal sample_input // TODO
 
 [<TestFixture>]
 type ``Tests for solution`` ()=

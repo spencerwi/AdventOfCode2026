@@ -8,7 +8,10 @@ let read_stdin_lines () : string array =
 
 [<EntryPoint>]
 let main args =
-    let input = read_stdin_lines() in
+    let input = 
+        read_stdin_lines() 
+        |> Puzzle.parse_input 
+    in
     printfn "Part 1: %A" (Puzzle.part1 input);
     printfn "Part 2: %A" (Puzzle.part2 input);
     0
