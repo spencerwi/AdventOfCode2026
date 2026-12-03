@@ -49,7 +49,25 @@ module Robot = begin
                 |> Seq.maxBy (fun other -> Waypoint.distanceBetween this other)
                 
 
-    type Program = Waypoint array
+    type Program = Waypoint list
+    let maximizeSteps (program : Program) : Program =
+        // Since we always start on a Red waypoint, the longest first jump we can make is to Red.
+        // From there, the longest jump we can make would always be to go to the same color again,
+        //  or failing that, to go to the color that's the fewest steps backwards in the cycle.
+        // So we want to put all the steps of the same color together, only changing color when 
+        //  we run out of the current color, and at that point, picking the one that's "closest" in the cycle.
+
+        // That rule, plus the fact of starting on Red, actually gives us a predictable consistent sort order:
+        let sortOrderKey = function
+            | Red -> 1 // Red -> Red is the biggest jump
+            | Violet -> 2 // Red -> Violet is the next biggest, and Violet -> Violet is the biggest from there
+            | Blue -> 3 // Red -> Blue is the 3rd biggest for Red, the second biggest for Violet (once we've used all the reds and can only be coming from a Violet, it'd be the biggest), and so on...
+            | Green -> 4 
+            | Yellow -> 5
+            | Orange -> 6
+        in
+        program
+        |> List.sortBy sortOrderKey 
 
     type StepPicker = Waypoint -> Program -> (Waypoint * Program)
     module StepPickers = begin
@@ -82,10 +100,10 @@ module Robot = begin
                     distanceTraveled = 0
                 }
 
-            member this.next (stepPicker : StepPicker) =
-                if this.program.Length = 0 then None
-                else
-                    let nextWaypoint, updatedProgram = stepPicker this.currentWaypoint this.program in
+            member this.next() =
+                match this.program with
+                | [] -> None
+                | nextWaypoint::updatedProgram ->
                     let distanceForThisStep = 
                         Waypoint.distanceBetween this.currentWaypoint nextWaypoint 
                     in
@@ -96,14 +114,14 @@ module Robot = begin
                     }
 
 
-            member this.runProgram (stepPicker : StepPicker): State =
-                let mutable state = this in
-                let mutable next = state.next stepPicker 
+            member this.runProgram (): State =
+                let mutable current = this in
+                let mutable next = current.next ()
                 while Option.isSome next do begin
-                    state <- Option.get next
-                    next <- state.next stepPicker
+                    current <- Option.get next
+                    next <- current.next ()
                 end;
-                state
+                current
 
 end
 
@@ -114,17 +132,16 @@ module Puzzle = begin
         lines 
         |> Seq.head
         |> Seq.map Robot.Waypoint.parse
-        |> Array.ofSeq 
+        |> List.ofSeq 
 
     let part1 (input: Input) =
         let initialState = Robot.State.make input in
-        let finalState = 
-            initialState.runProgram Robot.StepPickers.inOrder 
-        in finalState.distanceTraveled
+        let finalState = initialState.runProgram() in 
+        finalState.distanceTraveled
 
     let part2 (input: Input) =
         let initialState = Robot.State.make input in
-        let finalState = 
-            initialState.runProgram Robot.StepPickers.jumpToFurthestAway 
-        in finalState.distanceTraveled
+        let programRearranged = {initialState with program = Robot.maximizeSteps initialState.program} in
+        let finalState = programRearranged.runProgram() in
+        finalState.distanceTraveled
 end

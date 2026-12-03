@@ -17,10 +17,21 @@ let sample_input = sample_input_raw.Trim().Split "\n"
 type ``Parsing Tests``() =
     [<Test>]
     member _.``It should parse input``() =
-        sample_input |> parse_input |> should equal [| Orange; Blue; Blue; Violet; Blue |]
+        sample_input |> parse_input |> should equal [ Orange; Blue; Blue; Violet; Blue ]
 
 [<TestFixture>]
 type ``Robot tests``() =
+
+    static member maximizeStepsTestCases = [
+        TestCaseData([Yellow; Yellow; Red; Violet; Orange; Violet; Blue; Green], [Red; Violet; Violet; Blue; Green; Yellow; Yellow; Orange])
+    ]
+
+    [<Test>]
+    [<TestCaseSource("maximizeStepsTestCases")>]
+    member _.``It should be able to rearrange a program to maximize steps`` (inputProgram : Program, maximized: Program) =
+        maximizeSteps inputProgram
+        |> should equal maximized
+
 
     [<Test>]
     member _.``Trail should work right``() =
@@ -67,94 +78,37 @@ type ``Robot tests``() =
         ]
 
     [<Test>]
-    [<TestCaseSource("furthestAwayTestCases")>]
-    member _.``furthestAway should work properly`` (start : Waypoint, options: Set<Waypoint>, expectedFurthestAway : Waypoint) =
-        start.furthestAway options
-        |> should equal expectedFurthestAway
-
-    [<Test>]
-    member _.``in-order step picker should pick the step and update the program correctly`` ()=
-        StepPickers.inOrder Red [|Yellow; Violet|]
-        |> should equal (Yellow, [|Violet|])
-
-    static member furthestAwayStepPickerTestCases =
-        [
-            TestCaseData(Red, [|Red; Yellow; Blue; Red; Yellow; Blue|], Red, [|Yellow; Blue; Red; Yellow; Blue|])
-            TestCaseData(Red, [|Yellow; Blue; Red; Yellow; Blue|], Red, [|Yellow; Blue; Yellow; Blue|])
-            TestCaseData(Red, [|Yellow; Blue; Yellow; Blue|], Blue, [|Yellow; Yellow; Blue|])
-            TestCaseData(Blue, [|Yellow; Yellow; Blue|], Blue, [|Yellow; Yellow|])
-            TestCaseData(Blue, [|Yellow; Yellow|], Yellow, [|Yellow|])
-            TestCaseData(Yellow, [|Yellow|], Yellow, [||])
-        ]
-
-    [<Test>]
-    [<TestCaseSource("furthestAwayStepPickerTestCases")>]
-    member _.``furthest-away step picker should pick the step and update the program correctly`` (current : Waypoint, program : Program, expectedNextStep : Waypoint, expectedUpdatedProgram) =
-        StepPickers.jumpToFurthestAway current program
-        |> should equal (expectedNextStep, expectedUpdatedProgram)
-
-
-    [<Test>]
     member _.``should construct a State properly``() =
         State.make (parse_input sample_input)
         |> should
             equal
             {
-                program = [| Orange; Blue; Blue; Violet; Blue |]
+                program = [ Orange; Blue; Blue; Violet; Blue ]
                 currentWaypoint = Red
                 distanceTraveled = 0
             }
 
     [<Test>]
-    member _.``should step a state with in-order consumption properly``() =
+    member _.``should step a state properly``() =
         let initialState = State.make (parse_input sample_input) in
 
-        initialState.next StepPickers.inOrder 
-        |> should
-            equal
-            (Some
+        initialState.next()
+        |> should equal (Some
                 {
-                    program = [| Blue; Blue; Violet; Blue |]
+                    program = [Blue; Blue; Violet; Blue]
                     currentWaypoint = Orange
                     distanceTraveled = 1
                 })
 
     [<Test>]
-    member _.``should run a state to completion with in-order consumption correctly ``() =
+    member _.``should run a state to completion correctly ``() =
         let initialState = State.make (parse_input sample_input) in
 
-        initialState.runProgram StepPickers.inOrder 
-        |> should
-            equal
-            {
-                program = [||]
+        initialState.runProgram() 
+        |> should equal {
+                program = []
                 currentWaypoint = Blue
                 distanceTraveled = 16
-            }
-
-    [<Test>]
-    member _.``should step a state with furthest-away consumption properly``() =
-        let initialState = State.make [|Red; Yellow; Blue; Red; Yellow; Blue|]
-
-        initialState.next StepPickers.jumpToFurthestAway
-        |> should equal
-            (Some
-                {
-                    program = [| Yellow; Blue; Red; Yellow; Blue |]
-                    currentWaypoint = Red
-                    distanceTraveled = 6
-                })
-
-    [<Test>]
-    member _.``should run a state to completion with furthest-away consumption correctly ``() =
-        let initialState = State.make [|Red; Yellow; Blue; Red; Yellow; Blue|]
-
-        initialState.runProgram StepPickers.jumpToFurthestAway 
-        |> should equal
-            {
-                program = [||]
-                currentWaypoint = Yellow
-                distanceTraveled = 32
             }
 
 
@@ -168,8 +122,8 @@ type ``Tests for solution``() =
         |> should equal 16
 
 
-//    [<Test>]
-//    member _.``It should solve part 2``() =
-//        parse_input ["rybryb"]
-//        |> part2  
-//        |> should equal 32
+    [<Test>]
+    member _.``It should solve part 2``() =
+        parse_input ["rybryb"]
+        |> part2  
+        |> should equal 32
