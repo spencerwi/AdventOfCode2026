@@ -1,11 +1,7 @@
 module Lib
 open System
-open System.Text.RegularExpressions
-open System.Collections.Generic
 
 module Printing = begin
-    let colorCodes = set ['r'; 'o'; 'y'; 'b'; 'g'; 'v']
-
     type Barcode = {
         input : string
     }
@@ -13,16 +9,10 @@ module Printing = begin
             static member make (input : string) : Barcode = 
                 {input = input.Trim()}
 
-            member this.asRegex : Regex =
-                let dotted = 
-                    this.input
-                    |> String.map (
-                        function 
-                        | '?' -> '.'
-                        | other -> other
-                    )
-                in 
-                new Regex(dotted)
+            member this.nonWildcardCharacters : Set<char> =
+                this.input
+                |> Set.ofSeq 
+                |> Set.filter ((<>) '?')
 
     type Instructions = {
         sequence : string
@@ -31,62 +21,57 @@ module Printing = begin
             static member make (sequence : string) : Instructions =
                 {sequence = sequence.Trim()}
 
-            member this.printToMatchingLength (barcode : Barcode) : string =
-                let targetLength = barcode.input.Length in
-                Seq.initInfinite (fun i -> this.sequence[i % this.sequence.Length])
-                |> Seq.take targetLength
-                |> Seq.map string
-                |> String.concat ""
-                
-            member this.matches (barcode : Barcode) = 
-                let printed = this.printToMatchingLength barcode in
-                //printfn "Matching '%s' against regex '%A'" printed barcode.asRegex
-                barcode.asRegex.IsMatch(printed)
-
-            member this.append (colorCode : char) = 
-                {sequence = this.sequence + colorCode.ToString()}
-
     let minimalInstructionLengthFor (barcode : Barcode) : int =
-        // shortcut: if the barcode only has 1 distinct character, that's the only char we need.
-        if (set barcode.input).Count = 1 then
+        // if there's all wildcards or wildcards and 1 char, easy, 1 char
+        if barcode.nonWildcardCharacters.Count <= 1 then 
             1
         else
-            // Let's pair down our search space. If a literal character doesn't appear in the barcode, it's not relevant
-            let distinctCharsInBarcode = 
-                barcode.input
-                |> Set.ofSeq 
-                |> Set.filter ((<>) '?')
-            in
-            // this feels like something where I'd BFS
-            let nextStepsFrom (instr : Instructions) : Instructions list =
-                distinctCharsInBarcode
-                |> Seq.map instr.append 
-                |> List.ofSeq 
+            // Otherwise, let's look for the longest repeating sequence of length >= 2
+            //  the way we find this is by slicing the barcode into chunks of various sizes 
+            //  then lining up the columns and seeing if they match.
+            // So like, for "rgbr?brg", a slicing of size 3 would work:
+            //    rgb
+            //    r?b
+            //    rg
+            // If you look at these column-wise, you get:
+            //    r r r
+            //    g ? g
+            //    b b
+            // and since ? matches anything, that means this pattern works.
+            // 
+            // This works on the basic assumption that *all* our barcodes either 
+            //  are the result of repeating patterns of length < barcode.input.length
+            //  or else can only be printed by Instructions of the same exact length
+            let mutable size = 1 in
+            let mutable found = false in
+            while not found && size < barcode.input.Length do begin
+                size <- size + 1
+                // slice out our windows: 
+                //  "rgbr?brg" -> [[|"r"; "g"; "b"|]; [|"r"; "?"; "b"|]; [|"r"; "g"|]]
+                let (subsequences : char array seq) = 
+                    barcode.input
+                    |> Seq.chunkBySize size
+                in
+                // then transpose them into columns:
+                //  [["r"; "r"; "r"]; ["g"; "?"; "g"]; ["b"; "b"]]
+                let (columns : char seq seq) = 
+                    subsequences
+                    |> Seq.transpose 
+                in
+                // then check if all the columns match
+                // (which is to say, after removing wildcards, they have <= 1 distinct element)
+                // (the <= is in case some columns happen to have *only* wildcards)
+                found <-
+                    columns
+                    |> Seq.map (fun column -> 
+                        column
+                        |> Set.ofSeq 
+                        |> Set.filter ((<>) '?')
+                    )
+                    |> Seq.forall (fun distinctCharsInColumn -> distinctCharsInColumn.Count <= 1)
+            end;
+            size
 
-            // Our PriorityQueue should choose shorter values first
-            let mutable queue = new PriorityQueue<Instructions, int>() in
-
-            distinctCharsInBarcode
-            |> Set.map string
-            |> Set.map Instructions.make
-            |> Set.iter (fun i -> queue.Enqueue(i, 1));
-
-            // then keep looping until either something matches 
-            let mutable (result : Instructions option) = None in
-            while result.IsNone && queue.Count > 0 do begin
-                let current = queue.Dequeue() in
-                if current.matches barcode then
-                    result <- Some current
-                else if current.sequence.Length < barcode.input.Length then
-                    let nextSteps = nextStepsFrom current in 
-                    nextSteps
-                    |> Seq.iter (fun next -> queue.Enqueue(next, next.sequence.Length))
-                // if the sequence is longer than the barcode, it can't possibly match.
-            end
-            match result with
-            | Some v -> v.sequence.Length
-            | None -> barcode.input.Length // worst-case is that you have to use the barcode literally
-    
 end
 
 module Puzzle = begin

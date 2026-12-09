@@ -19,50 +19,6 @@ let sample_input = sample_input_raw.Trim().Split "\n"
 [<TestFixture>]
 type ``Printing module tests`` ()=
 
-    static member printingExampleCases = [
-        TestCaseData(
-            "rgb",
-            "?????",
-            "rgbrg"
-        ).SetName("repeat 1.5 times")
-        TestCaseData(
-            "rgb",
-            "?",
-            "r"
-        ).SetName("print just first letter")
-        TestCaseData(
-            "roy",
-            "?????????",
-            "royroyroy"
-        ).SetName("repeat 3 full times")
-    ]
-
-    [<Test>]
-    [<TestCaseSource("printingExampleCases")>]
-    member _.``Printing a set of instructions should work`` (instructionsStr : string, barcodeStr : string, expectedResult : string)=
-        let instructions = Instructions.make instructionsStr in
-        let barcode = Barcode.make barcodeStr in
-        instructions.printToMatchingLength barcode
-        |> should equal expectedResult
-
-    static member barcodeMatchingExampleCases = [
-        TestCaseData("rgb", "?", true)
-        TestCaseData("rgb", "?????", true)
-        TestCaseData("o", "?o???????", true)
-        TestCaseData("rgb", "?o???????", false)
-        TestCaseData("r", "?o???????", false)
-        TestCaseData("bg", "??bg?v??", false)
-        TestCaseData("bvbg", "??bg?v??", true)
-    ]
-
-    [<Test>]
-    [<TestCaseSource("barcodeMatchingExampleCases")>]
-    member _.``Matching a set of instructions against a barcode should work`` (instructionsStr : string, barcodeStr : string, expectedResult : bool)=
-        let instructions = Instructions.make instructionsStr in
-        let barcode = Barcode.make barcodeStr in
-        instructions.matches barcode
-        |> should equal expectedResult
-
     static member minimalInstructionsExampleCases = [
         TestCaseData("rgbrgbrgbr", 3)
         TestCaseData("?rv", 2)
