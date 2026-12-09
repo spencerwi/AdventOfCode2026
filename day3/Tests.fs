@@ -103,7 +103,37 @@ type ``Tests for solution`` ()=
         part1 parsed_input
         |> should equal expectedSquareCount
 
+    static member part2Examples = [
+        TestCaseData(
+            """
+            #...#
+            .....
+            .....
+            .....
+            #...#
+            """,
+            1
+        ).SetName("One simple square")
+        TestCaseData(
+            """
+            .#...
+            ....#
+            .....
+            #....
+            ...#.
+            """, 
+            1
+        ).SetName("1 square rotated a bit")
+    ]
+
     [<Test>]
-    member _.``It should solve part 2`` ()=
+    [<TestCaseSource("part2Examples")>]
+    member _.``It should solve part 2`` (inputStr : string, expectedSquareCount : int) =
+        let parsed_input = 
+            inputStr
+            |> _.Trim()
+            |> _.Split("\n")
+            |> parse_input 
+        in
         part2 parsed_input
-        |> should equal "the right answer"
+        |> should equal expectedSquareCount
